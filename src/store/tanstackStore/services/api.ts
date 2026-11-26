@@ -1560,6 +1560,29 @@ export const getSubmissionsSummaryService = async () => {
     }
 };
 
+// Follow-up contacts with students (Document Submissions). Errors carry the server's own message.
+const contactError = (error: any) => {
+    throw { message: error?.response?.data?.message || (error?.request ? "No response from server. Please check your network connection." : error?.message || "Request failed") };
+};
+
+export const recordStudentContactService = async (studentId: string, body: { contactedOn?: string; method: string; note?: string }) => {
+    try {
+        const response = await apiRequest.post(`/management/students/${studentId}/contacts`, body);
+        return response.data;
+    } catch (error) {
+        contactError(error);
+    }
+};
+
+export const deleteStudentContactService = async (studentId: string, contactId: string) => {
+    try {
+        const response = await apiRequest.delete(`/management/students/${studentId}/contacts/${contactId}`);
+        return response.data;
+    } catch (error) {
+        contactError(error);
+    }
+};
+
 /* ********** SYSTEM REPORT ********** */
 export const getSystemReportService = async (from: string, to: string) => {
     try {

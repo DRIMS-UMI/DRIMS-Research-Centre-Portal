@@ -8,6 +8,18 @@
 // can never see notes that disagree with the code they are running.
 export const CHANGELOG = [
   {
+    version: '2.2.7',
+    date: '2026-11-27',
+    notes: [
+      'Students who have never submitted now show their email and phone number, so the team can reach them directly.',
+      '"Mark contacted" records the date, how the student was contacted (call, email, SMS, WhatsApp or in person) and an optional note. The full history is kept.',
+      'Students contacted more than 14 days ago who still have not submitted are marked "Contact again".',
+      'Filter the list by contact status, and copy all the listed emails at once.',
+      'Exports include contact details and follow-up history. "Only items needing action" now leaves out students contacted in the last 14 days.',
+      'The Document Submissions page no longer shows a "Last login" line under its title.',
+    ],
+  },
+  {
     version: '2.2.6',
     date: '2026-11-26',
     notes: [

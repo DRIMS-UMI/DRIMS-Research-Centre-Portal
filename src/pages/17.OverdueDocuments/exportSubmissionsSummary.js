@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import * as xlsx from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { pctOf, SOURCE_LABELS, STATUS_COLORS, STUDENT_COLORS, BRAND, monthLabel, actionOnly, supervisorLabel } from './submissionsCalc';
+import { pctOf, SOURCE_LABELS, STATUS_COLORS, STUDENT_COLORS, BRAND, monthLabel, actionOnly, supervisorLabel, CONTACT_METHOD_LABELS, CONTACT_STATE_LABELS } from './submissionsCalc';
 
 /*
  * Document Submissions export. `options` comes from the export dialog:
@@ -47,8 +47,28 @@ const summaryRows = (summary) => {
 const supervisorHead = ['Supervisor', 'Students', 'Submitted', 'Never submitted', 'Never submitted (new)', 'Documents', 'Reviewed', 'Waiting', 'Overdue'];
 const supervisorRow = (r) => [r.name, r.students, r.submittedStudents, r.notSubmitted, r.notSubmittedNew, r.submitted, r.reviewed, r.pending, r.overdue];
 
-const notSubmittedHead = ['Student', 'Reg. No.', 'School', 'Supervisor(s)', 'Supervised since', 'Days waiting', 'New'];
-const notSubmittedRow = (s) => [s.fullName, s.registrationNumber, s.school?.name || '—', s.supervisorNames.join('; '), `${day(s.supervisedSince)}${s.supervisedSinceSource === 'RECORDED' ? '' : ' *'}`, s.daysSupervised ?? '—', s.isNew ? 'Yes' : ''];
+const since = (s) => `${day(s.supervisedSince)}${s.supervisedSinceSource === 'RECORDED' ? '' : ' *'}`;
+const method = (c) => (c ? CONTACT_METHOD_LABELS[c.method] || c.method : '');
+
+// Excel: one column per field.
+const notSubmittedHead = ['Student', 'Reg. No.', 'School', 'Supervisor(s)', 'Supervised since', 'Days waiting', 'New', 'Email', 'Phone',
+  'Follow-up', 'Last contacted', 'How', 'Contacted by', 'Times contacted', 'Last note'];
+const notSubmittedRow = (s) => {
+  const c = s.contact.last;
+  return [s.fullName, s.registrationNumber, s.school?.name || '—', s.supervisorNames.join('; '), since(s), s.daysSupervised ?? '—', s.isNew ? 'Yes' : '',
+    s.email || '', s.phoneNumber || '', CONTACT_STATE_LABELS[s.contact.state], c ? day(c.contactedAt) : '', method(c), c?.contactedByName || '', s.contact.count, c?.note || ''];
+};
+
+// PDF: contact fields combined so the table fits a landscape page.
+const notSubmittedPdfHead = ['Student', 'Reg. No.', 'Supervisor(s)', 'Supervised since', 'Days waiting', 'Email / phone', 'Follow-up'];
+const notSubmittedPdfRow = (s) => {
+  const c = s.contact.last;
+  const followUp = c
+    ? `${CONTACT_STATE_LABELS[s.contact.state]}\nLast: ${day(c.contactedAt)}, ${method(c)}, ${c.contactedByName}${s.contact.count > 1 ? ` (${s.contact.count} times)` : ''}`
+    : CONTACT_STATE_LABELS.NONE;
+  return [`${s.fullName}${s.isNew ? ' (New)' : ''}`, s.registrationNumber, s.supervisorNames.join('; '), since(s), s.daysSupervised ?? '—',
+    [s.email, s.phoneNumber].filter(Boolean).join('\n') || '—', followUp];
+};
 
 const submittedHead = ['Student', 'Reg. No.', 'School', 'Supervisor(s)', 'Documents', 'Reviewed', 'Waiting', 'Overdue', 'Last submission', 'New'];
 const submittedRow = (s) => [s.fullName, s.registrationNumber, s.school?.name || '—', s.supervisorNames.join('; '), s.stats.submitted, s.stats.reviewed, s.stats.pending, s.stats.overdue, day(s.stats.lastSubmittedAt), s.isNew ? 'Yes' : ''];
@@ -96,6 +116,8 @@ const exportExcel = (summary, options, filterText, supervisorsById) => {
     ['New', `Supervised for ${summary.recentDays} days or less`],
     ['Overdue', `Not reviewed after ${summary.reviewSlaDays} days`],
     ['*', 'Supervised-since date estimated (assignment dates were not recorded before this release)'],
+    ['Contact again', `Last follow-up contact was more than ${summary.recontactDays} days ago`],
+    ['Personal data', 'Contains student contact details. Share only with staff who need them.'],
     ...(sections.charts ? [['Charts', 'Charts are included in the PDF export only']] : []),
   ]);
   if (sections.summary) sheet('Summary', [['Metric', 'Value'], ...summaryRows(summary)]);
@@ -354,7 +376,7 @@ const exportPdf = (summary, options, filterText, supervisorsById) => {
   }
   if (sections.notSubmitted) {
     pdf.heading(`Students who never submitted (${summary.notSubmitted.length})`, 'Longest-supervised first. * = supervised-since date estimated, because assignment dates were not recorded before this release.');
-    pdf.table(notSubmittedHead, summary.notSubmitted.map(notSubmittedRow));
+    pdf.table(notSubmittedPdfHead, summary.notSubmitted.map(notSubmittedPdfRow), { columnStyles: { 5: { cellWidth: 58 }, 6: { cellWidth: 62 } } });
   }
   if (sections.submitted) {
     pdf.heading(`Students who submitted (${summary.submitted.length})`);

@@ -1,16 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { useGetSubmissionsSummary } from '../../store/tanstackStore/services/queries';
+import { useGetSubmissionsSummary, useGetLoggedInUserDetails } from '../../store/tanstackStore/services/queries';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
-import { FiSearch, FiInfo, FiDownload } from 'react-icons/fi';
-import { buildSummary, periodRange, pctOf, supervisorLabel, SOURCE_LABELS } from './submissionsCalc';
+import { FiSearch, FiInfo, FiDownload, FiCopy } from 'react-icons/fi';
+import { buildSummary, periodRange, pctOf, supervisorLabel, SOURCE_LABELS, CONTACT_STATE_LABELS } from './submissionsCalc';
 import { exportSubmissions } from './exportSubmissionsSummary';
 import ExportSubmissionsDialog from './ExportSubmissionsDialog';
 import SubmissionsCharts from './SubmissionsCharts';
+import { ContactDetails, ContactStatus, copyText } from './StudentContact';
 
 const PERIODS = [
   { value: 'all', label: 'All time' },
@@ -57,6 +58,10 @@ const SupervisedSince = ({ student }) => (
 
 const SubmissionsSummary = () => {
   const { data, isLoading, error } = useGetSubmissionsSummary();
+  const { data: userDetails } = useGetLoggedInUserDetails();
+  const currentUser = userDetails?.user;
+  // Auditors can see contact details and history, but only these roles can record contacts.
+  const canRecordContact = ['SUPERADMIN', 'RESEARCH_ADMIN'].includes(currentUser?.role);
 
   const [period, setPeriod] = useState('all');
   const [customFrom, setCustomFrom] = useState('');
@@ -69,6 +74,7 @@ const SubmissionsSummary = () => {
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [contactFilter, setContactFilter] = useState('ALL');
 
   const options = useMemo(() => {
     const uniq = (items) => [...new Map(items.filter(Boolean).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -102,12 +108,13 @@ const SubmissionsSummary = () => {
 
   const studentRows = useMemo(() => {
     if (!summary) return [];
-    const base = studentView === 'notSubmitted' ? summary.notSubmitted : summary.submitted;
+    let base = studentView === 'notSubmitted' ? summary.notSubmitted : summary.submitted;
+    if (studentView === 'notSubmitted' && contactFilter !== 'ALL') base = base.filter((s) => s.contact.state === contactFilter);
     const term = search.trim().toLowerCase();
     if (!term) return base;
-    return base.filter((s) => [s.fullName, s.registrationNumber, s.school?.name, ...s.supervisorNames]
+    return base.filter((s) => [s.fullName, s.registrationNumber, s.school?.name, s.email, s.phoneNumber, ...s.supervisorNames]
       .some((v) => (v || '').toLowerCase().includes(term)));
-  }, [summary, studentView, search]);
+  }, [summary, studentView, search, contactFilter]);
 
   if (isLoading) {
     return (
@@ -209,6 +216,13 @@ const SubmissionsSummary = () => {
             {' · '}
             <span className="font-medium text-amber-700">{t.notSubmitted - t.notSubmittedNew} need follow-up</span>
           </div>
+          <div className="mt-1 text-xs text-gray-500">
+            <span className="font-medium text-green-700">{t.contacted} contacted</span>
+            {' · '}
+            <span className="font-medium text-amber-700">{t.contactAgain} contact again</span>
+            {' · '}
+            <span>{t.notContacted} not yet</span>
+          </div>
         </StatCard>
       </div>
 
@@ -296,15 +310,52 @@ const SubmissionsSummary = () => {
             </div>
           </div>
           {studentView === 'notSubmitted' && (
-            <p className="text-xs text-gray-500">
-              Longest-supervised first. <NewBadge /> students were given a supervisor in the last {summary.recentDays} days, so not having submitted yet is expected.
-            </p>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by contact status">
+                  {[
+                    ['ALL', `All (${t.notSubmitted})`],
+                    ['NONE', `${CONTACT_STATE_LABELS.NONE} (${t.notContacted})`],
+                    ['AGAIN', `${CONTACT_STATE_LABELS.AGAIN} (${t.contactAgain})`],
+                    ['CONTACTED', `${CONTACT_STATE_LABELS.CONTACTED} (${t.contacted})`],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={contactFilter === key}
+                      onClick={() => { setContactFilter(key); setShowAll(false); }}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${contactFilter === key ? 'border-[#23388F] bg-[#23388F] text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!studentRows.some((s) => s.email)}
+                  onClick={() => {
+                    const emails = [...new Set(studentRows.map((s) => s.email).filter(Boolean))];
+                    copyText(emails.join(', '), `${emails.length} email${emails.length === 1 ? '' : 's'}`);
+                  }}
+                >
+                  <FiCopy className="mr-2 h-4 w-4" /> Copy emails
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500">
+                Longest-supervised first. <NewBadge /> students were given a supervisor in the last {summary.recentDays} days, so not having submitted yet is expected.
+                {' '}&quot;Contact again&quot; means the last contact was more than {summary.recontactDays} days ago.
+              </p>
+            </>
           )}
         </CardHeader>
         <CardContent>
           {studentRows.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
-              {search ? 'No students match your search.' : studentView === 'notSubmitted' ? 'Every supervised student has submitted.' : 'No students have submitted yet.'}
+              {search ? 'No students match your search.'
+                : studentView === 'notSubmitted'
+                  ? (contactFilter === 'ALL' ? 'Every supervised student has submitted.' : 'No students with this contact status.')
+                  : 'No students have submitted yet.'}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -317,7 +368,11 @@ const SubmissionsSummary = () => {
                     <TableHead>Supervisor(s)</TableHead>
                     <TableHead>Supervised since</TableHead>
                     {studentView === 'notSubmitted' ? (
-                      <TableHead className="text-right">Days waiting</TableHead>
+                      <>
+                        <TableHead className="text-right">Days waiting</TableHead>
+                        <TableHead>Contact details</TableHead>
+                        <TableHead>Follow-up</TableHead>
+                      </>
                     ) : (
                       <>
                         <TableHead className="text-right">Documents</TableHead>
@@ -337,9 +392,15 @@ const SubmissionsSummary = () => {
                       <TableCell>{s.supervisorNames.join(', ')}</TableCell>
                       <TableCell><SupervisedSince student={s} /></TableCell>
                       {studentView === 'notSubmitted' ? (
-                        <TableCell className={`text-right tabular-nums ${!s.isNew && s.daysSupervised > 90 ? 'font-semibold text-amber-700' : ''}`}>
-                          {s.daysSupervised ?? '—'}
-                        </TableCell>
+                        <>
+                          <TableCell className={`text-right tabular-nums ${!s.isNew && s.daysSupervised > 90 ? 'font-semibold text-amber-700' : ''}`}>
+                            {s.daysSupervised ?? '—'}
+                          </TableCell>
+                          <TableCell><ContactDetails student={s} /></TableCell>
+                          <TableCell>
+                            <ContactStatus student={s} canEdit={canRecordContact} currentUserId={currentUser?.id} recontactDays={summary.recontactDays} />
+                          </TableCell>
+                        </>
                       ) : (
                         <>
                           <TableCell className="text-right tabular-nums">{s.stats.submitted}</TableCell>

@@ -35,6 +35,7 @@ export const periodRange = (period, customFrom, customTo, now = Date.now()) => {
 export const buildSummary = (data, filters, now = Date.now()) => {
   const reviewSlaDays = data?.meta?.reviewSlaDays ?? 14;
   const recentDays = data?.meta?.recentDays ?? 30;
+  const recontactDays = data?.meta?.recontactDays ?? 14;
   const supervisorsById = new Map((data?.supervisors || []).map((s) => [s.id, s]));
   const { schoolId, campusId, supervisorId, cohort, from, to } = filters;
 
@@ -78,12 +79,14 @@ export const buildSummary = (data, filters, now = Date.now()) => {
         stats: describeDocs(docs),
         daysSupervised,
         isNew: daysSupervised != null && daysSupervised <= recentDays,
+        contact: describeContacts(s.contacts || [], recontactDays, now),
         supervisorNames: sups.map((x) => supervisorLabel(supervisorsById.get(x.id))),
       };
     });
 
   const submitted = students.filter((s) => s.stats.submitted > 0);
   const notSubmitted = students.filter((s) => s.stats.submitted === 0);
+  const countContact = (state) => notSubmitted.filter((s) => s.contact.state === state).length;
   const allDocs = students.flatMap((s) => s.periodDocuments);
   const docStats = describeDocs(allDocs);
 
@@ -157,6 +160,7 @@ export const buildSummary = (data, filters, now = Date.now()) => {
   return {
     reviewSlaDays,
     recentDays,
+    recontactDays,
     documents,
     charts: {
       // At most the last 24 months so bars stay readable.
@@ -180,6 +184,10 @@ export const buildSummary = (data, filters, now = Date.now()) => {
       pending: docStats.pending,
       overdue: docStats.overdue,
       notReviewed: docStats.pending + docStats.overdue,
+      // Follow-up contacts, among students who have not submitted.
+      contacted: countContact('CONTACTED'),
+      contactAgain: countContact('AGAIN'),
+      notContacted: countContact('NONE'),
     },
     bySupervisor,
     // Longest without a submission first: they need following up most.
@@ -187,6 +195,32 @@ export const buildSummary = (data, filters, now = Date.now()) => {
     submitted: [...submitted].sort((a, b) => b.stats.overdue - a.stats.overdue || (b.stats.lastSubmittedAt ?? 0) - (a.stats.lastSubmittedAt ?? 0)),
   };
 };
+
+export const CONTACT_METHOD_LABELS = {
+  CALL: 'Call',
+  EMAIL: 'Email',
+  SMS: 'SMS',
+  WHATSAPP: 'WhatsApp',
+  IN_PERSON: 'In person',
+};
+
+export const CONTACT_STATE_LABELS = {
+  NONE: 'Not contacted',
+  CONTACTED: 'Contacted',
+  AGAIN: 'Contact again',
+};
+
+/**
+ * Contact status from a student's contact history (newest first):
+ * NONE = never contacted; CONTACTED = last contact within recontactDays; AGAIN = older than that.
+ */
+export function describeContacts(contacts, recontactDays, now = Date.now()) {
+  const sorted = [...contacts].sort((a, b) => toTime(b.contactedAt) - toTime(a.contactedAt));
+  const last = sorted[0] || null;
+  if (!last) return { state: 'NONE', last: null, count: 0, history: [], daysSince: null };
+  const daysSince = daysBetween(toTime(last.contactedAt), now);
+  return { state: daysSince > recontactDays ? 'AGAIN' : 'CONTACTED', last, count: sorted.length, history: sorted, daysSince };
+}
 
 export const pctOf = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
@@ -199,11 +233,12 @@ export const monthLabel = (key) => {
   return `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m - 1]} ${String(y).slice(-2)}`;
 };
 
-/** Keeps only what needs action: overdue documents, students to follow up, supervisors with either. */
+/** Keeps only what needs action: overdue documents, students still to contact, supervisors with overdue or follow-ups. */
 export const actionOnly = (summary) => ({
   ...summary,
   bySupervisor: summary.bySupervisor.filter((r) => r.overdue > 0 || r.notSubmitted - r.notSubmittedNew > 0),
-  notSubmitted: summary.notSubmitted.filter((s) => !s.isNew),
+  // Still needs contacting: not new, and not contacted in the last recontactDays.
+  notSubmitted: summary.notSubmitted.filter((s) => !s.isNew && s.contact.state !== 'CONTACTED'),
   submitted: summary.submitted.filter((s) => s.stats.overdue > 0),
   documents: summary.documents.filter((d) => d.status === 'Overdue'),
 });

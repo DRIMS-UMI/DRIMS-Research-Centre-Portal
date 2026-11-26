@@ -110,7 +110,7 @@ const ExportSubmissionsDialog = ({ open, onOpenChange, filterText, onExport }) =
                 value="action"
                 current={options.scope}
                 onChange={(v) => set({ scope: v })}
-                hint="Overdue documents, students who need follow-up, and the supervisors concerned. Summary figures and charts still cover everything."
+                hint="Overdue documents, students still to contact (not new, not contacted in the last 14 days), and the supervisors concerned. Summary figures and charts still cover everything."
               >
                 Only items needing action
               </Choice>
