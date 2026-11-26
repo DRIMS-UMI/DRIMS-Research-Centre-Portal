@@ -191,7 +191,6 @@ const OverdueDocuments = () => {
       <div className="flex items-center justify-between">
         <PageHeader
           title="Document Submissions"
-          lastLogin="Submissions and reviews for supervised students"
         />
       </div>
 
