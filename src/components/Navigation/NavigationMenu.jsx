@@ -32,7 +32,7 @@ const menuItems = {
     { name: 'Schools Management', icon: RiBuilding4Line, path: '/schools' },
     { name: 'Course Management', icon: RiBook2Line, path: '/courses' },
     { name: 'Notifications', icon: RiNotification3Line, path: '/notifications' },
-    { name: 'Overdue Documents', icon: RiAlarmWarningLine, path: '/overdue-documents' },
+    { name: 'Document Submissions', icon: RiAlarmWarningLine, path: '/overdue-documents' },
     { name: 'Research Clinic', icon: RiMedicineBottleLine, path: '/research-clinic' },
     { name: 'Reallocation Monitoring', icon: RiExchangeLine, path: '/reallocation-monitoring' },
     { name: 'Support Tickets', icon: RiMessage3Line, path: '/support-tickets' },

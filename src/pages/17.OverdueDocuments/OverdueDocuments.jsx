@@ -12,8 +12,11 @@ import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { FiDownload, FiSearch, FiArrowUp, FiArrowDown } from 'react-icons/fi';
 import { RiFileExcel2Line, RiFilePdf2Line } from 'react-icons/ri';
+import { useSearchParams } from 'react-router-dom';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import SubmissionsSummary from './SubmissionsSummary';
 
-const OverdueDocuments = () => {
+const OverdueList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOrder, setSortOrder] = useState('asc');
   const { data, isLoading, error } = useGetOverdueDocuments();
@@ -90,100 +93,120 @@ const OverdueDocuments = () => {
   };
 
   return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg">
+            {isLoading ? 'Loading...' : `${filteredDocuments.length} overdue document${filteredDocuments.length !== 1 ? 's' : ''}`}
+          </CardTitle>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                placeholder="Search by student, supervisor, type..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9 w-72"
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+            >
+              {sortOrder === 'asc' ? <FiArrowUp className="mr-2 h-4 w-4" /> : <FiArrowDown className="mr-2 h-4 w-4" />}
+              {sortOrder === 'asc' ? 'Least Overdue' : 'Most Overdue'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={filteredDocuments.length === 0}>
+              <RiFileExcel2Line className="mr-2 h-4 w-4" />
+              Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportPDF} disabled={filteredDocuments.length === 0}>
+              <RiFilePdf2Line className="mr-2 h-4 w-4" />
+              Export PDF
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex justify-center items-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#23388F]"></div>
+          </div>
+        ) : error ? (
+          <div className="text-center py-12 text-red-600">
+            Failed to load overdue documents. Please try again.
+          </div>
+        ) : filteredDocuments.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            {searchTerm ? 'No overdue documents match your search.' : 'No documents overdue past 14 days. All reviews are on track.'}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Registration No.</TableHead>
+                  <TableHead>Supervisor</TableHead>
+                  <TableHead>Document Title</TableHead>
+                  <TableHead>Document Type</TableHead>
+                  <TableHead>Upload Date</TableHead>
+                  <TableHead className="text-right">Days Overdue</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredDocuments.map((doc) => (
+                  <TableRow key={doc.id}>
+                    <TableCell className="font-medium">
+                      {doc.student?.fullName}
+                    </TableCell>
+                    <TableCell>{doc.student?.registrationNumber || '—'}</TableCell>
+                    <TableCell>{doc.supervisor?.name || '—'}</TableCell>
+                    <TableCell>{doc.title || '—'}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{doc.type}</Badge>
+                    </TableCell>
+                    <TableCell>{format(new Date(doc.createdAt), 'dd MMM yyyy')}</TableCell>
+                    <TableCell className="text-right">
+                      {getOverdueBadge(doc.daysOverdue)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+const OverdueDocuments = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'overdue' ? 'overdue' : 'summary';
+
+  return (
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
         <PageHeader
-          title="Overdue Documents"
-          lastLogin={`Documents not reviewed within 14 days`}
+          title="Document Submissions"
+          lastLogin="Submissions and reviews for supervised students"
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">
-              {isLoading ? 'Loading...' : `${filteredDocuments.length} overdue document${filteredDocuments.length !== 1 ? 's' : ''}`}
-            </CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <Input
-                  placeholder="Search by student, supervisor, type..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 w-72"
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-              >
-                {sortOrder === 'asc' ? <FiArrowUp className="mr-2 h-4 w-4" /> : <FiArrowDown className="mr-2 h-4 w-4" />}
-                {sortOrder === 'asc' ? 'Least Overdue' : 'Most Overdue'}
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={filteredDocuments.length === 0}>
-                <RiFileExcel2Line className="mr-2 h-4 w-4" />
-                Export CSV
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExportPDF} disabled={filteredDocuments.length === 0}>
-                <RiFilePdf2Line className="mr-2 h-4 w-4" />
-                Export PDF
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center items-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#23388F]"></div>
-            </div>
-          ) : error ? (
-            <div className="text-center py-12 text-red-600">
-              Failed to load overdue documents. Please try again.
-            </div>
-          ) : filteredDocuments.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              {searchTerm ? 'No overdue documents match your search.' : 'No documents overdue past 14 days. All reviews are on track.'}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Student Name</TableHead>
-                    <TableHead>Registration No.</TableHead>
-                    <TableHead>Supervisor</TableHead>
-                    <TableHead>Document Title</TableHead>
-                    <TableHead>Document Type</TableHead>
-                    <TableHead>Upload Date</TableHead>
-                    <TableHead className="text-right">Days Overdue</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredDocuments.map((doc) => (
-                    <TableRow key={doc.id}>
-                      <TableCell className="font-medium">
-                        {doc.student?.fullName}
-                      </TableCell>
-                      <TableCell>{doc.student?.registrationNumber || '—'}</TableCell>
-                      <TableCell>{doc.supervisor?.name || '—'}</TableCell>
-                      <TableCell>{doc.title || '—'}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{doc.type}</Badge>
-                      </TableCell>
-                      <TableCell>{format(new Date(doc.createdAt), 'dd MMM yyyy')}</TableCell>
-                      <TableCell className="text-right">
-                        {getOverdueBadge(doc.daysOverdue)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs value={tab} onValueChange={(v) => setSearchParams(v === 'summary' ? {} : { tab: v }, { replace: true })}>
+        <TabsList>
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+          <TabsTrigger value="overdue">Overdue</TabsTrigger>
+        </TabsList>
+        <TabsContent value="summary" className="mt-4">
+          <SubmissionsSummary />
+        </TabsContent>
+        <TabsContent value="overdue" className="mt-4">
+          <OverdueList />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

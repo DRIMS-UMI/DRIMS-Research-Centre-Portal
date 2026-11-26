@@ -1551,6 +1551,15 @@ export const getOverdueDocumentsService = async () => {
     }
 };
 
+export const getSubmissionsSummaryService = async () => {
+    try {
+        const response = await apiRequest.get("/management/documents/submissions-summary");
+        return response.data;
+    } catch (error) {
+        errorHandling(error);
+    }
+};
+
 /* ********** SYSTEM REPORT ********** */
 export const getSystemReportService = async (from: string, to: string) => {
     try {

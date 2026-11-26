@@ -8,6 +8,19 @@
 // can never see notes that disagree with the code they are running.
 export const CHANGELOG = [
   {
+    version: '2.2.6',
+    date: '2026-11-26',
+    notes: [
+      '"Overdue Documents" is now "Document Submissions", with a new Summary tab alongside the overdue list.',
+      'The Summary shows how many supervised students have submitted or never submitted, and how many documents are reviewed, waiting, or overdue, with a breakdown by supervisor.',
+      'Students given a supervisor in the last 30 days are marked "New", so they are not mistaken for students who need following up.',
+      'Charts show documents per month, students who have or have not submitted, documents by type, and documents by supervisor.',
+      'Filter by period, school, campus, supervisor or cohort.',
+      'Export report lets you choose PDF or Excel, which sections to include, and whether to list everything or only what needs action.',
+      'Exports can include a detailed list of every document, grouped by student or by supervisor.',
+    ],
+  },
+  {
     version: '2.2.5',
     date: '2026-11-11',
     notes: [
