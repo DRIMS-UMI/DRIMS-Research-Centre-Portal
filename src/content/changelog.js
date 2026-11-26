@@ -8,6 +8,15 @@
 // can never see notes that disagree with the code they are running.
 export const CHANGELOG = [
   {
+    version: '2.2.8',
+    date: '2026-11-27',
+    notes: [
+      'Support tickets from students who are not signed in now show the registration number they gave.',
+      'If the number matches a student, the ticket shows their name (linked to their profile), school and supervisors. If it does not match, the ticket is flagged "Registration number not found".',
+      'The tickets table and its Excel export have a new Reg. No. column.',
+    ],
+  },
+  {
     version: '2.2.7',
     date: '2026-11-27',
     notes: [

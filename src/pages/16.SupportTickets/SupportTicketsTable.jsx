@@ -60,6 +60,8 @@ const SupportTicketsTable = ({ tickets, onBack }) => {
         'Resolved At': ticket.resolvedAt ? format(new Date(ticket.resolvedAt), 'yyyy-MM-dd HH:mm:ss') : 'N/A',
         'Creator Name': creatorName,
         'Creator Email': creatorEmail,
+        'Registration No.': ticket.guestRegistrationNumber || ticket.creatorStudent?.student?.registrationNumber || '',
+        'Reg. No. matched': ticket.guestRegistrationNumber ? (ticket.guestStudent ? `Yes (${ticket.guestStudent.fullName})` : 'Not found') : '',
         'Worked By': getWorkedBy(ticket),
       };
     });
@@ -99,6 +101,7 @@ const SupportTicketsTable = ({ tickets, onBack }) => {
               <th className="py-3 px-4 font-medium">Subject</th>
               <th className="py-3 px-4 font-medium">Source</th>
               <th className="py-3 px-4 font-medium">Creator</th>
+              <th className="py-3 px-4 font-medium">Reg. No.</th>
               <th className="py-3 px-4 font-medium">Status</th>
               <th className="py-3 px-4 font-medium">Priority</th>
               <th className="py-3 px-4 font-medium">Opened At</th>
@@ -130,6 +133,16 @@ const SupportTicketsTable = ({ tickets, onBack }) => {
                     </td>
                     <td className="py-3 px-4 text-gray-600">
                     <span className="block truncate">{creatorName}</span>
+                  </td>
+                  <td className="py-3 px-4 whitespace-nowrap">
+                    {ticket.guestRegistrationNumber ? (
+                      <>
+                        <span className="text-gray-700">{ticket.guestRegistrationNumber}</span>
+                        <span className={`block text-xs ${ticket.guestStudent ? 'text-gray-500' : 'text-amber-700'}`}>
+                          {ticket.guestStudent ? ticket.guestStudent.fullName : 'Not found'}
+                        </span>
+                      </>
+                    ) : <span className="text-gray-400">—</span>}
                   </td>
                   <td className="py-3 px-4">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
@@ -168,7 +181,7 @@ const SupportTicketsTable = ({ tickets, onBack }) => {
             })}
             {tickets.length === 0 && (
               <tr>
-                <td colSpan="9" className="py-8 text-center text-gray-500">
+                <td colSpan="10" className="py-8 text-center text-gray-500">
                   No tickets found.
                 </td>
               </tr>

@@ -8,6 +8,38 @@ import { FiSend, FiPaperclip, FiUser, FiClock, FiCheckCircle, FiInbox, FiMail, F
 import { RiMessage3Line } from "react-icons/ri";
 import { format } from "date-fns";
 import SupportTicketsTable from "./SupportTicketsTable";
+import { Link } from "react-router-dom";
+import { FiHash, FiAlertTriangle } from "react-icons/fi";
+
+// CR-001: registration number a signed-out student gave, and whether it matched a student record.
+const GuestRegistration = ({ ticket, compact = false }) => {
+  if (!ticket?.guestRegistrationNumber) return null;
+  const match = ticket.guestStudent;
+  if (compact) {
+    return (
+      <span className={`flex items-center gap-1 ${match ? 'text-gray-500' : 'text-amber-700'}`} title={match ? `Matches ${match.fullName}` : 'Registration number not found'}>
+        <FiHash className="shrink-0" /> {ticket.guestRegistrationNumber}{!match && <FiAlertTriangle className="shrink-0" />}
+      </span>
+    );
+  }
+  return (
+    <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2.5 py-1.5 text-xs ${match ? 'bg-blue-50 text-blue-900' : 'bg-amber-50 text-amber-800'}`}>
+      <span className="flex items-center font-medium"><FiHash className="mr-1" /> {ticket.guestRegistrationNumber}</span>
+      {match ? (
+        <>
+          <Link to={`/students/profile/${match.id}`} className="font-medium underline hover:no-underline">{match.fullName}</Link>
+          {match.school?.name && <span>{match.school.name}</span>}
+          {match.supervisors?.length > 0 && (
+            <span>Supervisor(s): {match.supervisors.map((s) => [s.title, s.name].filter(Boolean).join(' ')).join(', ')}</span>
+          )}
+          {match.email && match.email !== ticket.guestEmail && <span>Email on record: {match.email}</span>}
+        </>
+      ) : (
+        <span className="flex items-center"><FiAlertTriangle className="mr-1" /> Registration number not found: check it with the student</span>
+      )}
+    </div>
+  );
+};
 
 const SupportTickets = () => {
   const [tickets, setTickets] = useState([]);
@@ -104,6 +136,10 @@ const SupportTickets = () => {
     try {
       const res = await apiRequest.get(`/tickets/${ticket.id}`);
       setMessages(res.data.ticket.messages || []);
+      // Tickets pushed over the socket lack admin-only fields (e.g. the matched student); fill them in.
+      const { messages: _messages, ...details } = res.data.ticket;
+      setSelectedTicket((prev) => (prev?.id === ticket.id ? { ...prev, ...details } : prev));
+      setTickets((prev) => prev.map((t) => (t.id === ticket.id ? { ...t, ...details } : t)));
       scrollToBottom();
 
       // Join socket room
@@ -230,7 +266,10 @@ const SupportTickets = () => {
                           </div>
                         </div>
                         <div className="flex justify-between items-center text-xs text-gray-500">
-                          <span className="flex items-center truncate"><FiUser className="mr-1" /> {getContactInfo(ticket).name}</span>
+                          <span className="flex min-w-0 items-center gap-2 truncate">
+                            <span className="flex items-center truncate"><FiUser className="mr-1" /> {getContactInfo(ticket).name}</span>
+                            <GuestRegistration ticket={ticket} compact />
+                          </span>
                           <span className="flex items-center flex-shrink-0"><FiClock className="mr-1" /> {format(new Date(ticket.createdAt), 'MMM d, HH:mm')}</span>
                         </div>
                       </div>
@@ -260,6 +299,7 @@ const SupportTickets = () => {
                           return src ? <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${src.color}`}>{src.label}</span> : null;
                         })()}
                       </div>
+                      <GuestRegistration ticket={selectedTicket} />
                     </div>
                     {selectedTicket.status !== 'RESOLVED' && (
                       <button
