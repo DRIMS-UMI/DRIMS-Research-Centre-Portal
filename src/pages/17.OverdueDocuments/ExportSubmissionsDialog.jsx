@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
-import { RiFileExcel2Line, RiFilePdf2Line } from 'react-icons/ri';
+import { RiFileExcel2Line, RiFilePdf2Line, RiFileWord2Line } from 'react-icons/ri';
 import { SECTION_LABELS } from './exportSubmissionsSummary';
 
 const STORAGE_KEY = 'drims.submissionsExport.v1';
@@ -43,11 +43,19 @@ const ExportSubmissionsDialog = ({ open, onOpenChange, filterText, onExport }) =
   const toggle = (key) => setOptions((o) => ({ ...o, sections: { ...o.sections, [key]: !o.sections[key] } }));
   const noneSelected = !Object.values(options.sections).some(Boolean);
 
-  const run = () => {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
     save(options);
-    onExport(options);
-    onOpenChange(false);
+    setBusy(true);
+    try {
+      await onExport(options);
+      onOpenChange(false);
+    } finally {
+      setBusy(false);
+    }
   };
+  const FORMAT_LABEL = { pdf: 'PDF', word: 'Word', excel: 'Excel' };
+  const FormatIcon = { pdf: RiFilePdf2Line, word: RiFileWord2Line, excel: RiFileExcel2Line }[options.format] || RiFilePdf2Line;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -60,9 +68,12 @@ const ExportSubmissionsDialog = ({ open, onOpenChange, filterText, onExport }) =
         <div className="space-y-5">
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-gray-800">Format</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <Choice name="format" value="pdf" current={options.format} onChange={(v) => set({ format: v })}>
                 <RiFilePdf2Line className="mr-1 inline h-4 w-4" />PDF
+              </Choice>
+              <Choice name="format" value="word" current={options.format} onChange={(v) => set({ format: v })} hint="Editable">
+                <RiFileWord2Line className="mr-1 inline h-4 w-4" />Word
               </Choice>
               <Choice name="format" value="excel" current={options.format} onChange={(v) => set({ format: v })} hint="Charts are PDF only">
                 <RiFileExcel2Line className="mr-1 inline h-4 w-4" />Excel
@@ -120,9 +131,9 @@ const ExportSubmissionsDialog = ({ open, onOpenChange, filterText, onExport }) =
 
         <DialogFooter className="mt-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={run} disabled={noneSelected} className="bg-[#23388F] hover:bg-[#1a2a6c]">
-            {options.format === 'pdf' ? <RiFilePdf2Line className="mr-2 h-4 w-4" /> : <RiFileExcel2Line className="mr-2 h-4 w-4" />}
-            Export {options.format === 'pdf' ? 'PDF' : 'Excel'}
+          <Button onClick={run} disabled={noneSelected || busy} className="bg-[#23388F] hover:bg-[#1a2a6c]">
+            <FormatIcon className="mr-2 h-4 w-4" />
+            {busy ? 'Preparing...' : `Export ${FORMAT_LABEL[options.format] || 'PDF'}`}
           </Button>
         </DialogFooter>
       </DialogContent>

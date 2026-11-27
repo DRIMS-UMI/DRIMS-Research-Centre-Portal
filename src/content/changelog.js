@@ -8,6 +8,15 @@
 // can never see notes that disagree with the code they are running.
 export const CHANGELOG = [
   {
+    version: '2.2.9',
+    date: '2026-11-27',
+    notes: [
+      'Document Submissions reports can now be exported as a Word document, with the same sections, grouping and charts as the PDF.',
+      'The Overdue tab has a new "Export Word" button.',
+      'Word exports use portrait A4 and can be edited before sharing.',
+    ],
+  },
+  {
     version: '2.2.8',
     date: '2026-11-27',
     notes: [

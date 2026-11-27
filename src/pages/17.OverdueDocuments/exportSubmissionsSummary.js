@@ -6,7 +6,7 @@ import { pctOf, SOURCE_LABELS, STATUS_COLORS, STUDENT_COLORS, BRAND, monthLabel,
 
 /*
  * Document Submissions export. `options` comes from the export dialog:
- *   { format: 'pdf' | 'excel',
+ *   { format: 'pdf' | 'excel' | 'word',
  *     sections: { summary, charts, supervisors, notSubmitted, submitted, details },
  *     scope: 'all' | 'action',
  *     groupBy: 'student' | 'supervisor' }
@@ -399,9 +399,19 @@ const exportPdf = (summary, options, filterText, supervisorsById) => {
   pdf.save(`Document_Submissions_${stamp()}.pdf`);
 };
 
-export const exportSubmissions = (data, fullSummary, options, filterText) => {
+export const exportSubmissions = async (data, fullSummary, options, filterText) => {
   const summary = options.scope === 'action' ? actionOnly(fullSummary) : fullSummary;
   const supervisorsById = new Map((data?.supervisors || []).map((s) => [s.id, s]));
   if (options.format === 'excel') exportExcel(summary, options, filterText, supervisorsById);
-  else exportPdf(summary, options, filterText, supervisorsById);
+  else if (options.format === 'word') {
+    // Loaded on demand: the Word library is large and only needed here.
+    const { exportSubmissionsWord } = await import('./exportSubmissionsWord');
+    await exportSubmissionsWord(summary, options, filterText, supervisorsById);
+  } else exportPdf(summary, options, filterText, supervisorsById);
+};
+
+// Shared with the Word export so all formats show the same columns.
+export {
+  day, summaryRows, supervisorHead, supervisorRow, notSubmittedPdfHead, notSubmittedPdfRow,
+  submittedHead, submittedRow, groupDocuments, detailHead, detailRow,
 };

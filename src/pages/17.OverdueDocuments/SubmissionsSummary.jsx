@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useGetSubmissionsSummary, useGetLoggedInUserDetails } from '../../store/tanstackStore/services/queries';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -433,7 +434,8 @@ const SubmissionsSummary = () => {
         open={exportOpen}
         onOpenChange={setExportOpen}
         filterText={filterText}
-        onExport={(options) => exportSubmissions(data, summary, options, filterText)}
+        onExport={(options) => exportSubmissions(data, summary, options, filterText)
+          .catch((e) => { console.error(e); toast.error('Could not prepare the report. Please try again.'); })}
       />
     </div>
   );

@@ -11,7 +11,8 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { FiDownload, FiSearch, FiArrowUp, FiArrowDown } from 'react-icons/fi';
-import { RiFileExcel2Line, RiFilePdf2Line } from 'react-icons/ri';
+import { RiFileExcel2Line, RiFilePdf2Line, RiFileWord2Line } from 'react-icons/ri';
+import { toast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import SubmissionsSummary from './SubmissionsSummary';
@@ -60,6 +61,17 @@ const OverdueList = () => {
     const workbook = xlsx.utils.book_new();
     xlsx.utils.book_append_sheet(workbook, worksheet, 'Overdue Documents');
     xlsx.writeFile(workbook, `Overdue_Documents_${format(new Date(), 'yyyyMMdd_HHmmss')}.xlsx`);
+  };
+
+  const handleExportWord = async () => {
+    try {
+      // Loaded on demand: the Word library is large and only needed here.
+      const { exportOverdueWord } = await import('./exportSubmissionsWord');
+      await exportOverdueWord(filteredDocuments, { searchTerm: searchTerm.trim() });
+    } catch (e) {
+      console.error(e);
+      toast.error('Could not prepare the Word document. Please try again.');
+    }
   };
 
   const handleExportPDF = () => {
@@ -120,6 +132,10 @@ const OverdueList = () => {
             <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={filteredDocuments.length === 0}>
               <RiFileExcel2Line className="mr-2 h-4 w-4" />
               Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportWord} disabled={filteredDocuments.length === 0}>
+              <RiFileWord2Line className="mr-2 h-4 w-4" />
+              Export Word
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportPDF} disabled={filteredDocuments.length === 0}>
               <RiFilePdf2Line className="mr-2 h-4 w-4" />
